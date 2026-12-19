@@ -1,0 +1,37 @@
+name: Lean 4 Proof & IP-Boundary CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify IP Firewall, Lean 4 Build & Pure Kernel Axioms
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run IP-boundary & zero-sorry static guard
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build Lean 4 proofs with Mathlib4 cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          test: false
+          lint: false
+
+      - name: Audit pure Lean kernel axioms (forbid sorryAx & ofReduceBool)
+        run: |
+          AXIOM_OUT="$(~/.elan/bin/lake env lean scripts/verify_axioms.lean 2>&1)"
+          echo "$AXIOM_OUT"
+          if echo "$AXIOM_OUT" | grep -E "sorryAx|ofReduceBool"; then
+            echo "::error::Forbidden axiom (sorryAx or Lean.ofReduceBool) detected!"
+            exit 1
+          fi
+          echo "$AXIOM_OUT" | grep -q "schepis_phillips_2026_complete_certificate"
+          echo "$AXIOM_OUT" | grep -q "communications_I_IX_open_core_certificate"

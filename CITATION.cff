@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: "primorial-lean: Formal Lean 4 Proofs for Arithmetic Unit Tori, Clifford-Hopf Lensing, and Open-Core Computational Surfaces"
+message: "If you use these Lean 4 formalizations in academic work, please cite this repository and the companion manuscripts."
+type: software
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-19"
+url: "https://github.com/primorial-systems/primorial-lean"
+repository-code: "https://github.com/primorial-systems/primorial-lean"
+authors:
+  - family-names: Schepis
+    given-names: Sebastian
+    affiliation: "Primorial Systems, Inc."
+  - family-names: Phillips
+    given-names: Paul
+keywords:
+  - Lean 4
+  - Mathlib4
+  - Chinese Remainder Theorem
+  - Ramanujan sums
+  - Hurwitz quaternions
+  - 600-cell
+  - Bianchi groups
+  - Dirichlet-to-Neumann map
+  - Schur complement
+  - Quadratic reciprocity
