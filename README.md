@@ -7,10 +7,11 @@
 
 **`primorial-lean`** is the public, machine-checked **Lean 4 + Mathlib4** formalization repository from [**Primorial Systems**](https://primorialsystems.com). Every theorem and proposition in this repository compiles with **zero `sorry`s**, **zero `axiom` declarations**, **zero `native_decide` (`Lean.ofReduceBool`) compiler-trust shortcuts**, and **zero Mathlib linter warnings** (`weak.linter.mathlibStandardSet = true`).
 
-It provides 1-to-1 formal verification across two public open-science tracks:
+It provides 1-to-1 formal verification across three public open-science tracks:
 
 1. **Schepis & Phillips (2026) (`CRG-01 × CDTN-01`):** *Arithmetic Unit Tori, Clifford–Hopf Lensing, and Physical Wave-Cavity Realizations Across Twin-Prime Conductors* (`ALG-1` through `ALG-6`).
 2. **Open-Core Computational Surfaces (*Communications I–IX* & [`surfaceos`](https://github.com/primorial-systems/surfaceos)):** Pairwise-coprime prime-lattice addressing, Diophantine octave comma hierarchies, `PrimorialRingSSM` Chinese Remainder Theorem horizons, 2D Kirchhoff/Dirichlet-to-Neumann (`Λ_σ`) Schur elimination, exact non-asymptotic contrastive reciprocity gradients, curvature-tamed Dark-Trap dynamics, planar `12V-24E` `108°` topological 3-coloring / Miura-ori flat-foldability, and open/closed-box First-Law thermodynamic compliance ($\mathrm{COP}_{\mathrm{total}} < 1$).
+3. **Tabula Store-Entailed Conversational Soundness ([`tabula`](https://github.com/primorial-systems/tabula), `Apache-2.0`):** Store-relative epistemic soundness across all spoken assertion layers (`audit_assertion_sound_entails_store`), closed-world negation prohibition and silent-graph countermodel (`no_unearned_no`, `closed_world_negation_countermodel`), epistemic separation of store soundness from external source infallibility (`store_fallibility_separation`), prime-divisor Hasse taxonomic GCD-LCA & zero sibling bleed (`distinct_primes_lca_and_zero_sibling_bleed`), and Dark-Trap absorbing-state drive temperature (`dark_trap_absorbing_zero_vs_linear_floor`).
 
 ---
 
@@ -68,18 +69,32 @@ Entry point: [`PrimorialLean/Papers/CommunicationsI_IX.lean`](./PrimorialLean/Pa
 
 ---
 
+## Track 3 — Epistemic Soundness & Algebraic Taxonomy: `tabula` (`Apache-2.0`)
+
+Entry point: [`PrimorialLean/TabulaSoundness.lean`](./PrimorialLean/TabulaSoundness.lean) (`tabula_soundness_complete_certificate`).
+
+| `tabula` Module & Paper Section | Theorem Formalized | Lean 4 Module & Declaration(s) |
+| :--- | :--- | :--- |
+| **Store-Entailed Conversational Soundness**<br/>(`soundness.ts`, `observer-paper.md` §3.7) | Every spoken assertion accepted as sound by `auditAnswer` is semantically entailed by `StoreEntails` across `memorized`, `definition`, `posEdge` (with verified `is-a` inheritance), `hedgedEdge`, `negEdge`, `composed`, Popperian `conjecture`, `rewrite`, `vocabStatus`, and `structural` layers; ungrounded Markov creative assertions are unconditionally `.unbacked`; store-relative soundness is formally separated from external source omniscience | `PrimorialLean.TabulaSoundness`:<br/>`audit_assertion_sound_entails_store`, `ungrounded_creative_always_rejected`, `store_fallibility_separation` |
+| **Closed-World Negation Prohibition**<br/>(`soundness.ts`, `relations.ts`) | Speaking a sound `"No"` assertion strictly implies $e \in \mathcal{S}_{\mathrm{neg}}$; countermodel proving positive-graph silence ($e \notin \mathcal{S}_{\mathrm{rel}}$) is rejected as `.unbacked` | `PrimorialLean.TabulaSoundness`:<br/>`no_unearned_no`, `closed_world_negation_countermodel` |
+| **`DivisorHasseLattice` Taxonomic Codes**<br/>(`hasseLattice.ts`, `observer-paper.md` §3.10) | Divisibility partial order, diamond DAG multi-parent `lcm` inheritance without reverse bleed, exact $O(1)$ GCD Lowest Common Ancestor $\gcd(p_u c_p, p_v c_p) = c_p$, and zero sibling cross-divisibility | `PrimorialLean.TabulaSoundness`:<br/>`hasse_partial_order_laws`, `hasse_lcm_child_entails_parents`, `distinct_primes_lca_and_zero_sibling_bleed` |
+| **`DarkTrap` Absorbing Drive Temperature**<br/>(`drives.ts`, `observer-paper.md` §3.10) | Exact zero-temperature absorbing fixed point $T_{\mathrm{dark}}(u) = 0$ at homeostatic satiation ($u \le 0$) vs. persistent linear noise floor $T_{\min} > 0$, strict positivity & $O(u^2)$ envelope for $u > 0$, and global monotonicity | `PrimorialLean.TabulaSoundness`:<br/>`dark_trap_absorbing_zero_vs_linear_floor`, `dark_trap_pos_and_quadratic_envelope`, `dark_trap_monotone` |
+
+---
+
 ## Kernel Soundness & Repository Scope
 
-Running `lake env lean scripts/verify_axioms.lean` prints the complete kernel axiom footprint of both unified certificates:
+Running `lake env lean scripts/verify_axioms.lean` prints the complete kernel axiom footprint of all three unified certificates:
 
 ```text
 'PrimorialLean.Papers.SchepisPhillips2026.schepis_phillips_2026_complete_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PrimorialLean.Papers.CommunicationsI_IX.communications_I_IX_open_core_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PrimorialLean.TabulaSoundness.tabula_soundness_complete_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 Only Lean 4's three standard foundational axioms (`propext`, `Classical.choice`, `Quot.sound`) appear—confirming zero unproved assumptions (`sorryAx`) and zero bypassed kernel reductions (`Lean.ofReduceBool`).
 
-**Open-Core Scope & Companion Public Repositories:** `primorial-lean` contains the complete public mathematical formalizations for *Schepis & Phillips (2026)*, *Communications I–IX*, the [`surfaceos`](https://github.com/primorial-systems/surfaceos) (`Apache-2.0`) Write-Once Python SDK, and the [`uma-hardware-starter`](https://github.com/primorial-systems/uma-hardware-starter) (`Apache-2.0`) Day-1 `5×5` hardware kit. Formal proofs for proprietary commercial/enterprise extensions are maintained in separate private repositories and import `primorial-lean` downstream as a standard Lake dependency.
+**Open-Core Scope & Companion Public Repositories:** `primorial-lean` contains the complete public mathematical formalizations for *Schepis & Phillips (2026)*, *Communications I–IX*, the [`surfaceos`](https://github.com/primorial-systems/surfaceos) (`Apache-2.0`) Write-Once Python SDK, the [`tabula`](https://github.com/primorial-systems/tabula) (`Apache-2.0`) continual epistemic cognitive engine, and the [`uma-hardware-starter`](https://github.com/primorial-systems/uma-hardware-starter) (`Apache-2.0`) Day-1 `5×5` hardware kit. Formal proofs for proprietary commercial/enterprise extensions are maintained in separate private repositories and import `primorial-lean` downstream as a standard Lake dependency.
 
 ---
 
@@ -88,4 +103,4 @@ Only Lean 4's three standard foundational axioms (`propext`, `Classical.choice`,
 Released under the [Apache License 2.0](./LICENSE). Citation metadata is provided in [`CITATION.cff`](./CITATION.cff).
 
 - **Track 1 (*Schepis & Phillips 2026* — `UnitTori.lean`, `CliffordHopf.lean`, `Papers/SchepisPhillips2026.lean`):** Joint open-science academic work © 2026 Sebastian Schepis and Paul Phillips (independent of Primorial Systems corporate product IP).
-- **Track 2 (*Communications I–IX* & `surfaceos` Open-Core — `PrimeLattice.lean`, `ComputationalSurfaces.lean`, `Papers/CommunicationsI_IX.lean`):** © 2026 Sebastian Schepis / Primorial Systems.
+- **Track 2 & Track 3 (*Communications I–IX*, `surfaceos` & `tabula` Open-Core — `PrimeLattice.lean`, `ComputationalSurfaces.lean`, `TabulaSoundness.lean`, `Papers/CommunicationsI_IX.lean`):** © 2026 Sebastian Schepis / Primorial Systems.

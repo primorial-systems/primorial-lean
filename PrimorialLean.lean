@@ -9,5 +9,6 @@ public import PrimorialLean.PrimeLattice
 public import PrimorialLean.UnitTori
 public import PrimorialLean.CliffordHopf
 public import PrimorialLean.ComputationalSurfaces
+public import PrimorialLean.TabulaSoundness
 public import PrimorialLean.Papers.SchepisPhillips2026
 public import PrimorialLean.Papers.CommunicationsI_IX

@@ -19,3 +19,4 @@ foundational axioms (`[propext, Classical.choice, Quot.sound]`), with zero `sorr
 
 #print axioms PrimorialLean.Papers.SchepisPhillips2026.schepis_phillips_2026_complete_certificate
 #print axioms PrimorialLean.Papers.CommunicationsI_IX.communications_I_IX_open_core_certificate
+#print axioms PrimorialLean.TabulaSoundness.tabula_soundness_complete_certificate
