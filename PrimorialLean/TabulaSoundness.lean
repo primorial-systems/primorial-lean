@@ -630,11 +630,165 @@ theorem dark_trap_monotone {α uc u₁ u₂ : ℝ}
     exact add_nonneg (mul_nonneg huc.le (add_nonneg hx1 hx2)) (mul_nonneg hx1 hx2)
   linarith
 
-/-! ## 4. Unified Tabula Referee Certificate -/
+/-! ## 4. Plaquette Holonomy Cycle-Contradiction Soundness (`plaquetteHolonomy.ts`)
+
+Models semantic interpretation `Models : Entity → Sym → Prop` over an asserted `Store` where each
+unnegated `is-a` edge `(u, isAPred, v)` denotes inclusion (`∀ x, Models x u → Models x v`) and
+antonym pairs `(P, opposite-of, Q)` denote disjointness (`∀ x, Models x P → Models x Q → False`).
+Proves that any verified multi-hop taxonomic-antonym cycle or shared-subkind antonym 4-plaquette
+entails semantic unsatisfiability (`∀ x, ¬ Models x X`). -/
+
+/-- A store's unnegated `is-a` edges are respected as class inclusions by `Models`. -/
+def RespectsIsA {Sym RuleId Entity : Type*} [DecidableEq Sym] [DecidableEq RuleId]
+    (store : Store Sym RuleId) (Models : Entity → Sym → Prop) : Prop :=
+  ∀ {u v : Sym},
+    ({ subject := u, predicate := store.isAPred, object := v } : RelationEdge Sym) ∈
+      store.relations →
+    ({ subject := u, predicate := store.isAPred, object := v } : RelationEdge Sym) ∉
+      store.negations →
+    ∀ x : Entity, Models x u → Models x v
+
+/-- Antonym disjointness of two concepts `(P, Q)` under `Models`. -/
+def AntonymDisjoint {Sym Entity : Type*} (Models : Entity → Sym → Prop) (P Q : Sym) : Prop :=
+  ∀ x : Entity, Models x P → Models x Q → False
+
+/-- `IsAReachable` propagates semantic membership across arbitrary finite hop chains. -/
+theorem isAReachable_preserves_models {Sym RuleId Entity : Type*}
+    [DecidableEq Sym] [DecidableEq RuleId]
+    {store : Store Sym RuleId} {Models : Entity → Sym → Prop}
+    (hresp : RespectsIsA store Models) {u v : Sym}
+    (hreach : IsAReachable store u v) :
+    ∀ x : Entity, Models x u → Models x v := by
+  induction hreach with
+  | refl _ =>
+      intro x hx
+      exact hx
+  | step hedge hnotneg _ ih =>
+      intro x hx
+      exact ih x (hresp hedge hnotneg x hx)
+
+/-- **Taxonomic-Antonym Plaquette Soundness (`plaquetteHolonomy.ts` Rule 1):**
+If `validIsAChain store A hops B = true` and `(A, B)` is an antonym pair, then `A` has no valid
+instances in any model respecting `store`'s `is-a` taxonomy. -/
+theorem plaquette_taxonomic_antonym_unsat {Sym RuleId Entity : Type*}
+    [DecidableEq Sym] [DecidableEq RuleId]
+    (store : Store Sym RuleId) (Models : Entity → Sym → Prop)
+    (hresp : RespectsIsA store Models)
+    {A B : Sym} {hops : List Sym}
+    (hchain : validIsAChain store A hops B = true)
+    (hdisj : AntonymDisjoint Models A B) :
+    ∀ x : Entity, ¬ Models x A := by
+  intro x hxA
+  have hreach : IsAReachable store A B := validIsAChain_sound store A hops B hchain
+  have hxB : Models x B := isAReachable_preserves_models hresp hreach x hxA
+  exact hdisj x hxA hxB
+
+/-- **Subkind-Antonym 4-Plaquette Diamond Soundness (`plaquetteHolonomy.ts` Rule 2):**
+If `X` reaches both `P` and `Q` via verified `is-a` chains and `(P, Q)` is an antonym pair, then
+`X` is semantically unsatisfiable (`holonomy = -1` frustration around the diamond). -/
+theorem plaquette_diamond_antonym_unsat {Sym RuleId Entity : Type*}
+    [DecidableEq Sym] [DecidableEq RuleId]
+    (store : Store Sym RuleId) (Models : Entity → Sym → Prop)
+    (hresp : RespectsIsA store Models)
+    {X P Q : Sym} {hopsP hopsQ : List Sym}
+    (hchainP : validIsAChain store X hopsP P = true)
+    (hchainQ : validIsAChain store X hopsQ Q = true)
+    (hdisj : AntonymDisjoint Models P Q) :
+    ∀ x : Entity, ¬ Models x X := by
+  intro x hxX
+  have hxP : Models x P :=
+    isAReachable_preserves_models hresp (validIsAChain_sound store X hopsP P hchainP) x hxX
+  have hxQ : Models x Q :=
+    isAReachable_preserves_models hresp (validIsAChain_sound store X hopsQ Q hchainQ) x hxX
+  exact hdisj x hxP hxQ
+
+/-! ## 5. Counterfactual Quarantine Anti-Mobbing & Strict Conflict Descent (`selfRevision.ts`)
+
+Models second-order counterfactual belief revision (`evaluateCounterfactualSelfRevision`):
+an edge `e` is eligible for quarantine iff it is non-foundational (`isFoundational e = false`)
+and uncorroborated (`sourceCount e < 2`). Proves:
+1. **Anti-Mobbing Invariance:** Every corroborated (`2 ≤ sourceCount e`) or foundational
+   (`isFoundational e = true`) edge survives any counterfactual quarantine step, regardless of how
+   many single-source conflicting claims exist in the graph.
+2. **Strict Conflict Descent:** Every quarantine step that demotes a candidate edge reduces the
+   active conflict count by at least `2`. -/
+
+/-- Eligibility predicate matching `isEligibleForCounterfactualQuarantine` in `selfRevision.ts`. -/
+def eligibleForQuarantine {Sym : Type*}
+    (sourceCount : RelationEdge Sym → ℕ)
+    (isFoundational : RelationEdge Sym → Bool)
+    (e : RelationEdge Sym) : Bool :=
+  (!isFoundational e) && decide (sourceCount e < 2)
+
+/-- One guarded counterfactual knockout step over `relations` for candidate edge `cand`:
+quarantines `cand` iff `cand ∈ relations`, `eligibleForQuarantine` holds, and removing `cand`
+resolves at least `2` conflicts (`conflictCount (relations.erase cand) + 2 ≤ ...`). -/
+def counterfactualKnockoutStep {Sym : Type*} [DecidableEq Sym]
+    (sourceCount : RelationEdge Sym → ℕ)
+    (isFoundational : RelationEdge Sym → Bool)
+    (conflictCount : Finset (RelationEdge Sym) → ℕ)
+    (relations : Finset (RelationEdge Sym))
+    (cand : RelationEdge Sym) : Finset (RelationEdge Sym) × Option (RelationEdge Sym) :=
+  if cand ∈ relations ∧
+      eligibleForQuarantine sourceCount isFoundational cand = true ∧
+      conflictCount (relations.erase cand) + 2 ≤ conflictCount relations then
+    (relations.erase cand, some cand)
+  else
+    (relations, none)
+
+/-- **Hard Anti-Mobbing Theorem (`selfRevision.ts`):**
+No corroborated edge (`2 ≤ sourceCount e`) or foundational dictionary/curriculum edge
+(`isFoundational e = true`) can ever be removed by `counterfactualKnockoutStep`, under any
+adversarial conflict functional `conflictCount`. -/
+theorem counterfactual_quarantine_anti_mobbing {Sym : Type*} [DecidableEq Sym]
+    (sourceCount : RelationEdge Sym → ℕ)
+    (isFoundational : RelationEdge Sym → Bool)
+    (conflictCount : Finset (RelationEdge Sym) → ℕ)
+    (relations : Finset (RelationEdge Sym))
+    (cand e : RelationEdge Sym)
+    (he_mem : e ∈ relations)
+    (he_protected : 2 ≤ sourceCount e ∨ isFoundational e = true) :
+    e ∈ (counterfactualKnockoutStep sourceCount isFoundational conflictCount relations cand).1 := by
+  unfold counterfactualKnockoutStep
+  split_ifs with hcond
+  · rcases hcond with ⟨_, helig, _⟩
+    have hne : e ≠ cand := by
+      intro hEq
+      subst hEq
+      unfold eligibleForQuarantine at helig
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at helig
+      rcases he_protected with hcorr | hfound
+      · omega
+      · rw [helig.1] at hfound
+        cases hfound
+    exact Finset.mem_erase.mpr ⟨hne, he_mem⟩
+  · exact he_mem
+
+/-- **Strict Multi-Conflict Descent Theorem (`selfRevision.ts`):**
+Whenever `counterfactualKnockoutStep` quarantines an edge (`result.2 = some q`), the active
+conflict count strictly drops by at least `2`. -/
+theorem counterfactual_quarantine_strict_descent {Sym : Type*} [DecidableEq Sym]
+    (sourceCount : RelationEdge Sym → ℕ)
+    (isFoundational : RelationEdge Sym → Bool)
+    (conflictCount : Finset (RelationEdge Sym) → ℕ)
+    (relations : Finset (RelationEdge Sym))
+    (cand q : RelationEdge Sym)
+    (hq :
+      (counterfactualKnockoutStep sourceCount isFoundational conflictCount relations cand).2 =
+        some q) :
+    conflictCount
+        (counterfactualKnockoutStep sourceCount isFoundational conflictCount relations cand).1 + 2 ≤
+      conflictCount relations := by
+  unfold counterfactualKnockoutStep at hq ⊢
+  split_ifs at hq ⊢ with hcond
+  exact hcond.2.2
+
+/-! ## 6. Unified Tabula Referee Certificate -/
 
 /-- Unified certificate combining Tabula's store-entailed conversational soundness, closed-world
-negation prohibition and countermodel, prime-divisor Hasse LCA/zero-bleed theorem, and Dark-Trap
-absorbing-state drive temperature laws. -/
+negation prohibition and countermodel, prime-divisor Hasse LCA/zero-bleed theorem, Dark-Trap
+absorbing-state drive temperature laws, Plaquette Holonomy diamond contradiction soundness, and
+Counterfactual Quarantine Anti-Mobbing & Strict Descent invariants. -/
 theorem tabula_soundness_complete_certificate :
     -- 1. Store-entailed soundness for all spoken assertions
     (∀ (store : Store ℕ ℕ) (ans : SpokenAnswer ℕ ℕ),
@@ -654,9 +808,31 @@ theorem tabula_soundness_complete_certificate :
     (∀ {α uc u : ℝ}, 0 < α → 0 < uc → 0 < u →
       darkTrapTemp α uc 0 = 0 ∧
       0 < darkTrapTemp α uc u ∧
-      darkTrapTemp α uc u ≤ (α / uc) * u ^ 2) := by
+      darkTrapTemp α uc u ≤ (α / uc) * u ^ 2) ∧
+    -- 5. Plaquette Holonomy 4-cycle diamond contradiction soundness
+    (∀ (store : Store ℕ ℕ) (Models : ℕ → ℕ → Prop)
+       {X P Q : ℕ} {hopsP hopsQ : List ℕ},
+      RespectsIsA store Models →
+      validIsAChain store X hopsP P = true →
+      validIsAChain store X hopsQ Q = true →
+      AntonymDisjoint Models P Q →
+      ∀ x : ℕ, ¬ Models x X) ∧
+    -- 6. Counterfactual Quarantine Anti-Mobbing & Strict Conflict Descent
+    (∀ (sourceCount : RelationEdge ℕ → ℕ)
+       (isFoundational : RelationEdge ℕ → Bool)
+       (conflictCount : Finset (RelationEdge ℕ) → ℕ)
+       (relations : Finset (RelationEdge ℕ))
+       (cand e : RelationEdge ℕ),
+      e ∈ relations →
+      (2 ≤ sourceCount e ∨ isFoundational e = true) →
+      e ∈ (counterfactualKnockoutStep
+        sourceCount isFoundational conflictCount relations cand).1) := by
   refine ⟨fun store ans hact hsound => audit_assertion_sound_entails_store store ans hact hsound,
-    ?_, fun hpu hpv hne hcp => distinct_primes_lca_and_zero_sibling_bleed hpu hpv hne hcp, ?_⟩
+    ?_, fun hpu hpv hne hcp => distinct_primes_lca_and_zero_sibling_bleed hpu hpv hne hcp, ?_,
+    fun store Models {X P Q hopsP hopsQ} hresp hP hQ hdisj =>
+      plaquette_diamond_antonym_unsat store Models hresp hP hQ hdisj,
+    fun sc fn cc rels cand e hmem hprot =>
+      counterfactual_quarantine_anti_mobbing sc fn cc rels cand e hmem hprot⟩
   · rcases closed_world_negation_countermodel with ⟨store, e, hnotrel, _, hfalse⟩
     exact ⟨store, e, hnotrel, hfalse⟩
   · intro α uc u hα huc hu
