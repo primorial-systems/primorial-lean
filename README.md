@@ -79,7 +79,7 @@ Running `lake env lean scripts/verify_axioms.lean` prints the complete kernel ax
 
 Only Lean 4's three standard foundational axioms (`propext`, `Classical.choice`, `Quot.sound`) appear—confirming zero unproved assumptions (`sorryAx`) and zero bypassed kernel reductions (`Lean.ofReduceBool`).
 
-**Open-Core Scope:** `primorial-lean` contains the complete public mathematical formalizations for *Schepis & Phillips (2026)*, *Communications I–IX*, and [`surfaceos`](https://github.com/primorial-systems/surfaceos) (`Apache-2.0`). Formal proofs for proprietary commercial/enterprise extensions are maintained in separate private repositories and import `primorial-lean` downstream as a standard Lake dependency.
+**Open-Core Scope & Companion Public Repositories:** `primorial-lean` contains the complete public mathematical formalizations for *Schepis & Phillips (2026)*, *Communications I–IX*, the [`surfaceos`](https://github.com/primorial-systems/surfaceos) (`Apache-2.0`) Write-Once Python SDK, and the [`uma-hardware-starter`](https://github.com/primorial-systems/uma-hardware-starter) (`Apache-2.0`) Day-1 `5×5` hardware kit. Formal proofs for proprietary commercial/enterprise extensions are maintained in separate private repositories and import `primorial-lean` downstream as a standard Lake dependency.
 
 ---
 
