@@ -783,7 +783,197 @@ theorem counterfactual_quarantine_strict_descent {Sym : Type*} [DecidableEq Sym]
   split_ifs at hq ⊢ with hcond
   exact hcond.2.2
 
-/-! ## 6. Unified Tabula Referee Certificate -/
+/-! ## 6. Phase 14 v2 Extensions: Born Coarse-Graining, 8D Octonions & Popperian LEE/MDL
+
+Formalizes the three Phase 11–14 mathematical invariants of Tabula v2:
+1. **Born-Rule Sense-Split Coarse-Graining Additivity (`q = 2` vs `q = 4`):**
+   Orthogonal sense subspace decompositions `u ⊥ v` satisfy exact quadratic (`q = 2`) probability
+   additivity `‖u + v‖² = ‖u‖² + ‖v‖²`, while non-Born quartic scoring (`q = 4`) fails it.
+2. **8D Octonion Norm Multiplicativity & Zero-Divisor Freedom (`OctonionComposition.ts`):**
+   Proves Degen's eight-square identity `‖a · b‖² = ‖a‖² · ‖b‖²` over the Cayley-Dickson octonions
+   `𝕆` and deduces `a · b = 0 ↔ a = 0 ∨ b = 0` (zero unintended zero-divisor annihilation).
+3. **Popperian Look-Elsewhere Inflation & `+32-Bit` Float Parameter MDL Monotonicity (`mdl.ts`):**
+   Proves strict `+32`-bit MDL compression penalty per continuous IEEE-754 float parameter, the
+   Bonferroni upper envelope `1 - (1 - p)^N ≤ N · p`, and strict Look-Elsewhere false-positive
+   inflation `p < 1 - (1 - p)^N` for multi-hypothesis searches `N ≥ 2`. -/
+
+/-- 4D Hamilton quaternion base block for Cayley-Dickson doubling into `𝕆`. -/
+@[ext]
+structure Quat where
+  /-- Scalar component `1`. -/
+  w : ℝ
+  /-- Imaginary `i` component. -/
+  x : ℝ
+  /-- Imaginary `j` component. -/
+  y : ℝ
+  /-- Imaginary `k` component. -/
+  z : ℝ
+
+/-- Quaternion conjugation `(w, -x, -y, -z)`. -/
+def Quat.conj (q : Quat) : Quat :=
+  ⟨q.w, -q.x, -q.y, -q.z⟩
+
+/-- Hamilton quaternion product matching `quatMul` in `OctonionComposition.ts`. -/
+def Quat.mul (a b : Quat) : Quat :=
+  ⟨a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+   a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+   a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+   a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w⟩
+
+/-- 8D Cayley-Dickson Octonion `(p, q) ∈ ℍ × ℍ` (`OctonionComposition.ts`). -/
+@[ext]
+structure Octonion where
+  /-- Left quaternion half `e_0 .. e_3`. -/
+  p : Quat
+  /-- Right quaternion half `e_4 .. e_7`. -/
+  q : Quat
+
+/-- The zero octonion `0 ∈ 𝕆`. -/
+def Octonion.zero : Octonion :=
+  ⟨⟨0, 0, 0, 0⟩, ⟨0, 0, 0, 0⟩⟩
+
+/-- Componentwise addition `u + v` in `𝕆`. -/
+def Octonion.add (u v : Octonion) : Octonion :=
+  ⟨⟨u.p.w + v.p.w, u.p.x + v.p.x, u.p.y + v.p.y, u.p.z + v.p.z⟩,
+   ⟨u.q.w + v.q.w, u.q.x + v.q.x, u.q.y + v.q.y, u.q.z + v.q.z⟩⟩
+
+/-- Euclidean inner product `⟨u, v⟩` on `ℝ⁸ ≅ 𝕆`. -/
+def Octonion.dot (u v : Octonion) : ℝ :=
+  u.p.w * v.p.w + u.p.x * v.p.x + u.p.y * v.p.y + u.p.z * v.p.z +
+  u.q.w * v.q.w + u.q.x * v.q.x + u.q.y * v.q.y + u.q.z * v.q.z
+
+/-- Squared Euclidean / Born norm `‖u‖₂² = ∑_{k=0}^7 u_k²`. -/
+def Octonion.normSq (u : Octonion) : ℝ :=
+  u.p.w ^ 2 + u.p.x ^ 2 + u.p.y ^ 2 + u.p.z ^ 2 +
+  u.q.w ^ 2 + u.q.x ^ 2 + u.q.y ^ 2 + u.q.z ^ 2
+
+/-- Exact Cayley-Dickson 8D Octonion product `(p, q) · (r, s) = (p·r - s*·q, s·p + q·r*)`. -/
+def Octonion.mul (a b : Octonion) : Octonion :=
+  let pr := a.p.mul b.p
+  let sq := (b.q.conj).mul a.q
+  let sp := b.q.mul a.p
+  let qr := a.q.mul (b.p.conj)
+  ⟨⟨pr.w - sq.w, pr.x - sq.x, pr.y - sq.y, pr.z - sq.z⟩,
+   ⟨sp.w + qr.w, sp.x + qr.x, sp.y + qr.y, sp.z + qr.z⟩⟩
+
+/-- **Born-Rule Sense-Split Coarse-Graining Additivity (`q = 2`):**
+Splitting a lexical state into orthogonal sense vectors `u ⊥ v` (`u.dot v = 0`) preserves total
+Born probability mass `‖u + v‖₂² = ‖u‖₂² + ‖v‖₂²`. -/
+theorem born_rule_sense_split_additivity (u v : Octonion) (horth : u.dot v = 0) :
+    (u.add v).normSq = u.normSq + v.normSq := by
+  have hexpand : (u.add v).normSq = u.normSq + v.normSq + 2 * u.dot v := by
+    unfold Octonion.normSq Octonion.add Octonion.dot
+    dsimp only
+    ring
+  rw [hexpand, horth]
+  ring
+
+/-- **Non-Born Quartic (`q = 4`) Coarse-Graining Counterexample:**
+Exhibits orthogonal unit sense vectors `e₀ ⊥ e₁` for which quartic readout `(‖e₀ + e₁‖²)² = 4`
+violates sense-split additivity `(‖e₀‖²)² + (‖e₁‖²)² = 2`. -/
+theorem quartic_non_born_fails_sense_split_additivity :
+    ∃ u v : Octonion,
+      u.dot v = 0 ∧ ((u.add v).normSq) ^ 2 ≠ (u.normSq) ^ 2 + (v.normSq) ^ 2 := by
+  refine ⟨⟨⟨1, 0, 0, 0⟩, ⟨0, 0, 0, 0⟩⟩, ⟨⟨0, 1, 0, 0⟩, ⟨0, 0, 0, 0⟩⟩, ?_, ?_⟩
+  · unfold Octonion.dot; norm_num
+  · unfold Octonion.normSq Octonion.add; norm_num
+
+/-- **Degen–Graves 8D Octonion Norm Multiplicativity Theorem (`OctonionComposition.ts`):**
+`‖a · b‖₂² = ‖a‖₂² · ‖b‖₂²` for all `a, b ∈ 𝕆`. -/
+theorem octonion_normSq_mul (a b : Octonion) :
+    (a.mul b).normSq = a.normSq * b.normSq := by
+  unfold Octonion.normSq Octonion.mul Quat.mul Quat.conj
+  dsimp only
+  ring
+
+/-- Positive-definiteness of the 8D Euclidean norm on `𝕆`: `‖a‖₂² = 0 ↔ a = 0`. -/
+theorem octonion_normSq_eq_zero_iff (a : Octonion) :
+    a.normSq = 0 ↔ a = Octonion.zero := by
+  constructor
+  · intro h
+    unfold Octonion.normSq at h
+    have h0 : 0 ≤ a.p.w ^ 2 := sq_nonneg a.p.w
+    have h1 : 0 ≤ a.p.x ^ 2 := sq_nonneg a.p.x
+    have h2 : 0 ≤ a.p.y ^ 2 := sq_nonneg a.p.y
+    have h3 : 0 ≤ a.p.z ^ 2 := sq_nonneg a.p.z
+    have h4 : 0 ≤ a.q.w ^ 2 := sq_nonneg a.q.w
+    have h5 : 0 ≤ a.q.x ^ 2 := sq_nonneg a.q.x
+    have h6 : 0 ≤ a.q.y ^ 2 := sq_nonneg a.q.y
+    have h7 : 0 ≤ a.q.z ^ 2 := sq_nonneg a.q.z
+    have e0 : a.p.w = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e1 : a.p.x = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e2 : a.p.y = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e3 : a.p.z = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e4 : a.q.w = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e5 : a.q.x = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e6 : a.q.y = 0 := sq_eq_zero_iff.mp (by linarith)
+    have e7 : a.q.z = 0 := sq_eq_zero_iff.mp (by linarith)
+    rcases a with ⟨⟨_, _, _, _⟩, ⟨_, _, _, _⟩⟩
+    simp_all [Octonion.zero]
+  · rintro rfl
+    unfold Octonion.normSq Octonion.zero
+    norm_num
+
+/-- **8D Octonion Division-Algebra Zero-Divisor Freedom:**
+Unlike 16D Sedenions (`S`), 8D Octonion phrase composition never suffers accidental zero-divisor
+annihilation: `a · b = 0 ↔ a = 0 ∨ b = 0`. -/
+theorem octonion_mul_eq_zero_iff (a b : Octonion) :
+    a.mul b = Octonion.zero ↔ a = Octonion.zero ∨ b = Octonion.zero := by
+  rw [← octonion_normSq_eq_zero_iff, octonion_normSq_mul, mul_eq_zero,
+      octonion_normSq_eq_zero_iff, octonion_normSq_eq_zero_iff]
+
+/-- Net 2-part MDL compression gain (in bits) charging `32` bits per continuous float parameter. -/
+def lawNetMdlBits (dataBits trialBits : ℝ) (numFloatParams : ℕ) : ℝ :=
+  dataBits - ((numFloatParams : ℝ) * 32 + trialBits)
+
+/-- **`+32-Bit` Float Parameter MDL Strict Monotonicity (`mdl.ts`):**
+Adding any continuous float parameter (`df₁ < df₂`) lowers net MDL gain by at least `32` bits. -/
+theorem float32_mdl_parameter_penalty_strict (dataBits trialBits : ℝ) {df₁ df₂ : ℕ}
+    (hlt : df₁ < df₂) :
+    lawNetMdlBits dataBits trialBits df₂ + 32 ≤ lawNetMdlBits dataBits trialBits df₁ := by
+  have hdf : (df₁ : ℝ) + 1 ≤ (df₂ : ℝ) := by exact_mod_cast Nat.succ_le_of_lt hlt
+  unfold lawNetMdlBits
+  linarith
+
+/-- Family-wise Look-Elsewhere false-positive probability `1 - (1 - p)^n` across `n` trials. -/
+def lookElsewhereProb (p : ℝ) (n : ℕ) : ℝ :=
+  1 - (1 - p) ^ n
+
+/-- **Look-Elsewhere Bonferroni Upper Envelope:** `1 - (1 - p)^n ≤ n · p` for all `p ∈ [0, 1]`. -/
+theorem look_elsewhere_bonferroni_upper_bound {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
+    ∀ n : ℕ, lookElsewhereProb p n ≤ (n : ℝ) * p
+  | 0 => by
+      unfold lookElsewhereProb
+      norm_num
+  | n + 1 => by
+      have ih := look_elsewhere_bonferroni_upper_bound hp0 hp1 n
+      unfold lookElsewhereProb at ih ⊢
+      have hpow_nonneg : 0 ≤ (1 - p) ^ n := pow_nonneg (by linarith) n
+      have hstep : 1 - (1 - p) ^ (n + 1) = (1 - (1 - p) ^ n) + p * (1 - p) ^ n := by ring
+      have hpow_le_one : (1 - p) ^ n ≤ 1 := pow_le_one₀ (by linarith) (by linarith)
+      have hp_prod : p * (1 - p) ^ n ≤ p := by nlinarith
+      push_cast
+      linarith
+
+/-- **Strict Look-Elsewhere False-Positive Inflation (`conjLaw.ts`):**
+Searching `n ≥ 2` candidate laws at single-trial false-positive rate `p ∈ (0, 1)` strictly inflates
+the family-wise false-positive rate: `p < 1 - (1 - p)^n`. -/
+theorem look_elsewhere_strict_inflation {p : ℝ} (hp0 : 0 < p) (hp1 : p < 1) :
+    ∀ {n : ℕ}, 2 ≤ n → p < lookElsewhereProb p n := by
+  intro n hn
+  induction n, hn using Nat.le_induction with
+  | base =>
+      unfold lookElsewhereProb
+      have hp_sq : 0 < p * (1 - p) := mul_pos hp0 (by linarith)
+      nlinarith
+  | succ k _ ih =>
+      unfold lookElsewhereProb at ih ⊢
+      have hpow_pos : 0 < (1 - p) ^ k := pow_pos (by linarith) k
+      have hstep : 1 - (1 - p) ^ (k + 1) = (1 - (1 - p) ^ k) + p * (1 - p) ^ k := by ring
+      have hprod_pos : 0 < p * (1 - p) ^ k := mul_pos hp0 hpow_pos
+      linarith
+
+/-! ## 7. Unified Tabula Referee Certificate -/
 
 /-- Unified certificate combining Tabula's store-entailed conversational soundness, closed-world
 negation prohibition and countermodel, prime-divisor Hasse LCA/zero-bleed theorem, Dark-Trap
